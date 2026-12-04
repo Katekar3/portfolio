@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://portfolio-3109.vercel.app"),
+  metadataBase: new URL("https://yashmit-katekar.vercel.app"),
   openGraph: {
     title: "Yashmit Katekar | AI & ML Portfolio",
     description:
