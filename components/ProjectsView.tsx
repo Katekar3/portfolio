@@ -4,6 +4,7 @@ import { useState } from "react";
 import ProjectCard from "@/components/ProjectCard";
 import { getByTier } from "@/lib/projects";
 import { projects } from "@/data/projects";
+import { byRank } from "@/lib/order";
 import type { Category, Project, Tier } from "@/data/projects";
 
 type Match = (p: Project) => boolean;
@@ -36,7 +37,7 @@ function Chip({ label, active, onClick }: { label: string; active: boolean; onCl
       onClick={onClick}
       aria-pressed={active}
       className={`rounded-full px-3 py-1 font-mono text-xs transition ${
-        active ? "bg-card text-foreground" : "text-muted hover:text-foreground"
+        active ? "bg-amber-500 text-black" : "text-muted hover:text-foreground"
       }`}
     >
       {label}
@@ -48,11 +49,11 @@ function Ranked({ match }: { match: Match }) {
   return (
     <>
       {sections.map(({ tier, title, grid }) => {
-        const items = getByTier(tier).filter(match);
+        const items = byRank(getByTier(tier).filter(match));
         if (items.length === 0) return null; // empty tiers hide themselves
         return (
           <section key={tier} className="mt-12">
-            <h2 className="mb-4 font-mono text-sm uppercase tracking-widest text-muted">{title}</h2>
+            <h2 className="rise mb-5 font-heading text-3xl font-bold tracking-tight">{title}</h2>
             <div className={grid}>
               {items.map((p) => (
                 <ProjectCard key={p.slug} project={p} />
