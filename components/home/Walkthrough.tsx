@@ -58,7 +58,8 @@ export default function Walkthrough() {
   const [mode, setMode] = useState<"wait" | "ask" | "tour" | "idle">("wait");
   const [step, setStep] = useState(0);
   const [playing, setPlaying] = useState(true);
-  const [voice, setVoice] = useState(false);
+  const [voice, setVoice] = useState(true);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
   const [talking, setTalking] = useState(false);
   const tween = useRef<gsap.core.Tween | null>(null);
   const barDone = useRef(false);
@@ -98,6 +99,7 @@ export default function Walkthrough() {
 
   const close = useCallback(() => {
     tween.current?.kill();
+    audioRef.current?.pause();
     unlight();
     setMode("idle");
     try {
@@ -106,6 +108,10 @@ export default function Walkthrough() {
   }, []);
 
   const start = () => {
+    // phones only allow sound that starts from a tap, so unlock it here
+    audioRef.current ??= new Audio();
+    audioRef.current.src = "/audio/story-0.mp3";
+    audioRef.current.play().catch(() => {});
     setPlaying(true);
     go(0);
   };
@@ -126,33 +132,43 @@ export default function Walkthrough() {
     return () => {
       clearTimeout(timer);
       tween.current?.kill();
+      audioRef.current?.pause();
       unlight();
     };
   }, []);
 
-  // the browser's built-in voice reads the current line
+  // load the recorded line for this step
   useEffect(() => {
+    const audio = audioRef.current;
     speechDone.current = true;
-    if (mode !== "tour" || !voice || !("speechSynthesis" in window)) return;
+    if (mode !== "tour" || !voice || !audio) return;
     speechDone.current = false;
-    if (!playing) return;
-
-    const line = new SpeechSynthesisUtterance(story[step].text);
-    line.lang = "en-IN";
-    line.onstart = () => setTalking(true);
-    line.onend = line.onerror = () => {
+    audio.src = `/audio/story-${step}.mp3`;
+    audio.onplaying = () => setTalking(true);
+    audio.onpause = () => setTalking(false);
+    audio.onended = audio.onerror = () => {
       speechDone.current = true;
       setTalking(false);
       advance();
     };
-    window.speechSynthesis.speak(line);
-
     return () => {
-      line.onstart = line.onend = line.onerror = null;
-      window.speechSynthesis.cancel();
+      audio.onplaying = audio.onpause = audio.onended = audio.onerror = null;
+      audio.pause();
       setTalking(false);
     };
-  }, [mode, step, voice, playing, advance]);
+  }, [mode, step, voice, advance]);
+
+  // play / pause without restarting the line
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (mode !== "tour" || !voice || !audio) return;
+    if (!playing) audio.pause();
+    else if (!audio.ended) {
+      audio.play().catch(() => {
+        speechDone.current = true;
+      });
+    }
+  }, [mode, step, voice, playing]);
 
   useEffect(() => {
     if (mode !== "tour") return;
@@ -163,7 +179,15 @@ export default function Walkthrough() {
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") close();
-      if (e.key === "ArrowRight") go(step + 1);
+      if (e.key === "ArrowRight") {
+        if (step === story.length - 1) close();
+        else go(step + 1);
+      }
+      if (e.key === " ") {
+        e.preventDefault();
+        setPlaying((p) => !p);
+      }
+      if (e.key.toLowerCase() === "m") setVoice((v) => !v);
       if (e.key === "ArrowLeft") go(step - 1);
     };
     window.addEventListener("wheel", hold, { passive: true });
@@ -211,7 +235,8 @@ export default function Walkthrough() {
 
   const beat = story[step];
   const last = step === story.length - 1;
-  const control = "rounded-full border border-border bg-card px-3 py-2 font-mono text-xs hover:border-muted disabled:opacity-30";
+  const hint = "rounded-md border border-border bg-card px-2 py-1 hover:border-amber-500 hover:text-foreground";
+  const next = () => (last ? close() : go(step + 1));
 
   return (
     <>
@@ -232,7 +257,14 @@ export default function Walkthrough() {
         </div>
 
         {/* speech bubble */}
-        <div className="relative min-[1100px]:rounded-3xl min-[1100px]:border min-[1100px]:border-amber-500/40 min-[1100px]:bg-card min-[1100px]:p-5 min-[1100px]:shadow-2xl">
+        <div
+          onClick={(e) => {
+            const box = e.currentTarget.getBoundingClientRect();
+            if (e.clientX - box.left < box.width / 3) go(step - 1);
+            else next();
+          }}
+          className="relative cursor-pointer select-none min-[1100px]:rounded-3xl min-[1100px]:border min-[1100px]:border-amber-500/40 min-[1100px]:bg-card min-[1100px]:p-5 min-[1100px]:shadow-2xl"
+        >
           <span aria-hidden className="absolute -top-2 left-1/2 hidden h-4 w-4 -translate-x-1/2 rotate-45 border-l border-t border-amber-500/40 bg-card min-[1100px]:block" />
           <div className="flex items-center gap-3">
             <span className="min-[1100px]:hidden">
@@ -277,22 +309,25 @@ export default function Walkthrough() {
           ))}
         </div>
 
-        <div className="flex flex-wrap items-center justify-center gap-2">
-          <button type="button" className={control} onClick={close}>
-            Exit ✕
+        <div className="flex flex-wrap items-center justify-center gap-2 font-mono text-[11px] text-muted">
+          <button type="button" className={hint} onClick={close}>
+            <span className="hidden md:inline">Esc </span>exit
           </button>
-          <button type="button" className={control} onClick={() => go(step - 1)} disabled={step === 0} aria-label="Previous">
-            ←
+          <button type="button" className={`${hint} hidden md:inline`} onClick={next}>
+            ← → move
           </button>
-          <button type="button" className={`${control} motion-reduce:hidden`} onClick={() => setPlaying(!playing)}>
-            {playing ? "❚❚" : "▶"}
+          <button type="button" className={`${hint} motion-reduce:hidden`} onClick={() => setPlaying(!playing)}>
+            <span className="hidden md:inline">Space </span>
+            {playing ? "pause" : "play"}
           </button>
-          <button type="button" className={control} aria-pressed={voice} onClick={() => setVoice(!voice)}>
-            {voice ? "🔊 Voice on" : "🔇 Voice off"}
+          <button type="button" className={hint} aria-pressed={voice} onClick={() => setVoice(!voice)}>
+            <span className="hidden md:inline">M </span>
+            {voice ? "mute" : "sound"}
           </button>
-          <button type="button" className={btnSolid} onClick={() => (last ? close() : go(step + 1))}>
-            {last ? "Done" : "Next →"}
-          </button>
+          <span className="md:hidden">tap the text for next</span>
+          <a href="https://elevenlabs.io" target="_blank" rel="noreferrer" className="w-full text-center hover:text-foreground">
+            Voice: elevenlabs.io
+          </a>
         </div>
       </div>
     </>
