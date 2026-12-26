@@ -3,91 +3,56 @@
 import { useEffect, useRef } from "react";
 import gsap from "gsap";
 
-// Mouse follower: a soft amber ring that trails the pointer, grows over links,
-// and shows a word over anything with data-cursor="Word".
-// Desktop mouse only. Not rendered for touch or "reduce motion". Your normal cursor stays.
+// Amber ring that trails a real mouse. Touch input never shows it.
 export default function Cursor() {
-  const wrapRef = useRef<HTMLDivElement>(null);
   const ringRef = useRef<HTMLDivElement>(null);
-  const labelRef = useRef<HTMLSpanElement>(null);
+  const wordRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
-    const fine = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const wrap = wrapRef.current;
     const ring = ringRef.current;
-    const label = labelRef.current;
-    if (!fine || reduce || !wrap || !ring || !label) return;
+    if (!ring || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
-    gsap.set(wrap, { xPercent: -50, yPercent: -50, x: -100, y: -100, autoAlpha: 0 });
-    gsap.set(label, { autoAlpha: 0 });
+    gsap.set(ring, { xPercent: -50, yPercent: -50 });
+    const x = gsap.quickTo(ring, "x", { duration: 0.35, ease: "power3.out" });
+    const y = gsap.quickTo(ring, "y", { duration: 0.35, ease: "power3.out" });
 
-    const moveX = gsap.quickTo(wrap, "x", { duration: 0.45, ease: "power3" });
-    const moveY = gsap.quickTo(wrap, "y", { duration: 0.45, ease: "power3" });
-    let visible = false;
-
-    const onMove = (e: PointerEvent) => {
-      if (!visible) {
-        visible = true;
-        gsap.set(wrap, { x: e.clientX, y: e.clientY });
-        gsap.to(wrap, { autoAlpha: 1, duration: 0.3 });
+    const move = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse") {
+        ring.style.opacity = "0";
+        return;
       }
-      moveX(e.clientX);
-      moveY(e.clientY);
+      ring.style.opacity = "1";
+      x(e.clientX);
+      y(e.clientY);
+
+      const el = (e.target as Element).closest?.("[data-cursor], a, button");
+      const word = el?.closest("[data-cursor]")?.getAttribute("data-cursor") ?? "";
+      const size = word ? 88 : el ? 56 : 32;
+      ring.style.width = `${size}px`;
+      ring.style.height = `${size}px`;
+      if (wordRef.current) wordRef.current.textContent = word;
+    };
+    const hide = () => {
+      ring.style.opacity = "0";
     };
 
-    const setState = (text: string | null) => {
-      if (text === null) {
-        gsap.to(ring, { scale: 1, duration: 0.25, ease: "power3.out" });
-        gsap.to(label, { autoAlpha: 0, duration: 0.15 });
-      } else if (text) {
-        label.textContent = text;
-        gsap.to(ring, { scale: 2.6, duration: 0.3, ease: "power3.out" });
-        gsap.to(label, { autoAlpha: 1, duration: 0.2 });
-      } else {
-        gsap.to(ring, { scale: 1.7, duration: 0.3, ease: "power3.out" });
-        gsap.to(label, { autoAlpha: 0, duration: 0.15 });
-      }
-    };
-
-    const onOver = (e: MouseEvent) => {
-      const el = (e.target as Element | null)?.closest<HTMLElement>(
-        "a, button, [data-cursor]",
-      );
-      setState(el ? (el.dataset.cursor ?? "") : null);
-    };
-
-    const onLeave = () => {
-      visible = false;
-      gsap.to(wrap, { autoAlpha: 0, duration: 0.2 });
-    };
-
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("mouseover", onOver);
-    document.documentElement.addEventListener("mouseleave", onLeave);
-
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerdown", move);
+    document.documentElement.addEventListener("mouseleave", hide);
     return () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("mouseover", onOver);
-      document.documentElement.removeEventListener("mouseleave", onLeave);
-      gsap.killTweensOf([wrap, ring, label]);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerdown", move);
+      document.documentElement.removeEventListener("mouseleave", hide);
     };
   }, []);
 
   return (
     <div
-      ref={wrapRef}
+      ref={ringRef}
       aria-hidden
-      className="pointer-events-none invisible fixed left-0 top-0 z-[60]"
+      className="pointer-events-none fixed left-0 top-0 z-50 flex h-8 w-8 items-center justify-center rounded-full border border-amber-500 bg-amber-500/10 opacity-0 transition-[width,height,opacity] duration-200"
     >
-      <div
-        ref={ringRef}
-        className="h-10 w-10 rounded-full border border-amber-500/70 bg-amber-500/10"
-      />
-      <span
-        ref={labelRef}
-        className="absolute inset-0 grid place-items-center font-mono text-[10px] uppercase tracking-widest text-amber-300"
-      />
+      <span ref={wordRef} className="font-mono text-xs uppercase text-amber-300" />
     </div>
   );
 }

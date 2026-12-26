@@ -2,6 +2,7 @@ import Cursor from "@/components/Cursor";
 import Hero from "@/components/home/Hero";
 import Journey from "@/components/home/Journey";
 import LabNotes from "@/components/home/LabNotes";
+import About from "@/components/home/About";
 import SayHi from "@/components/home/SayHi";
 import TechMarquee from "@/components/home/TechMarquee";
 import WorkIndex from "@/components/home/WorkIndex";
@@ -23,6 +24,7 @@ export default function Home() {
         <Hero shipped={shipped} />
         <TechMarquee />
         <WorkIndex />
+        <About />
         <Journey steps={steps} />
         <LabNotes />
         <SayHi />
