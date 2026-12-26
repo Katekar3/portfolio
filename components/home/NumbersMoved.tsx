@@ -27,7 +27,7 @@ export default function NumbersMoved() {
   }, []);
 
   return (
-    <section className="w-full border-t border-border py-24">
+    <section id="numbers" className="w-full border-t border-border py-24">
       <div className={container}>
         <SectionTitle kicker="Progress" sub="Where it started, and where it ended up.">
           Numbers that <Accent>moved</Accent>

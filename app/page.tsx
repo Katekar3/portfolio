@@ -5,6 +5,7 @@ import LabNotes from "@/components/home/LabNotes";
 import NumbersMoved from "@/components/home/NumbersMoved";
 import ResultsMarquee from "@/components/home/ResultsMarquee";
 import SayHi from "@/components/home/SayHi";
+import Walkthrough from "@/components/home/Walkthrough";
 import WorkIndex from "@/components/home/WorkIndex";
 import { projects } from "@/data/projects";
 import { getJourneySteps } from "@/lib/journey";
@@ -23,9 +24,8 @@ export default function Home() {
       <LabNotes />
       <About />
       <Journey steps={steps} />
-      <div id="contact">
-        <SayHi />
-      </div>
+      <SayHi />
+      <Walkthrough />
     </main>
   );
 }
