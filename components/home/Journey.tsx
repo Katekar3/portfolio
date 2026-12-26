@@ -1,174 +1,269 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
 import type { Step } from "@/lib/journey";
 import { container, tag } from "@/lib/ui";
 import SectionTitle, { Accent } from "./SectionTitle";
 
-// Desktop: the section pins to the screen. Scrolling swaps the cards one by one
-// (old slides up and out, new slides in), the step list on the left lights up,
-// and an amber line fills. Phone / reduced motion: a normal stacked list.
-// The stacking on desktop is done in CSS (motion-safe:md:...), GSAP only drives the scroll.
+const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+const C = 200; // centre of the 400x400 dial
+
+// One full turn of the hand = one year. Each month = 30 degrees.
+function toMonths(date: string, baseYear: number) {
+  const y = Number(date.slice(0, 4));
+  const m = Number(date.slice(5, 7));
+  const d = Number(date.slice(8, 10));
+  return (y - baseYear) * 12 + (m - 1) + (d - 1) / 31;
+}
+
+function polar(months: number, radius: number) {
+  const a = (months * 30 * Math.PI) / 180;
+  return {
+    x: (C + radius * Math.sin(a)).toFixed(2),
+    y: (C - radius * Math.cos(a)).toFixed(2),
+  };
+}
+
 export default function Journey({ steps }: { steps: Step[] }) {
-  const sectionRef = useRef<HTMLElement>(null);
+  const cardRefs = useRef<(HTMLElement | null)[]>([]);
+  const dotRefs = useRef<(SVGCircleElement | null)[]>([]);
+  const trailRef = useRef<SVGPathElement>(null);
+  const handRef = useRef<SVGLineElement>(null);
+  const tipRef = useRef<SVGCircleElement>(null);
+  const yearRef = useRef<SVGTextElement>(null);
+  const [active, setActive] = useState(0);
+
+  const baseYear = Number((steps[0]?.date ?? "2024").slice(0, 4));
+  const stops = steps.map((s) => toMonths(s.date, baseYear));
+  const first = stops[0] ?? 0;
+  const last = stops[stops.length - 1] ?? 0;
+
+  // The path is a spiral, so each year sits a bit further out than the one before
+  const radius = (m: number) => 66 + (m * 90) / Math.max(last, 1);
+  const spiral = (to: number) => {
+    const pts: string[] = [];
+    for (let m = first; m < to; m += 0.25) {
+      const p = polar(m, radius(m));
+      pts.push(`${p.x},${p.y}`);
+    }
+    const end = polar(to, radius(to));
+    pts.push(`${end.x},${end.y}`);
+    return "M" + pts.join(" L");
+  };
 
   useEffect(() => {
-    gsap.registerPlugin(ScrollTrigger);
-    const section = sectionRef.current;
-    if (!section) return;
-    const q = gsap.utils.selector(section);
+    if (stops.length === 0) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const state = { m: stops[0] };
+    let current = stops[0];
 
-    const mm = gsap.matchMedia();
-    mm.add("(min-width: 768px) and (prefers-reduced-motion: no-preference)", () => {
-      const cards = q("[data-card]");
-      const items = q("[data-li]");
-      const fill = q("[data-fill]")[0];
-      const n = cards.length;
-      if (n < 2 || !fill) return;
+    const draw = () => {
+      const m = state.m;
+      const p = polar(m, radius(m));
+      trailRef.current?.setAttribute("d", spiral(m));
+      handRef.current?.setAttribute("x2", p.x);
+      handRef.current?.setAttribute("y2", p.y);
+      tipRef.current?.setAttribute("cx", p.x);
+      tipRef.current?.setAttribute("cy", p.y);
+      if (yearRef.current) {
+        yearRef.current.textContent = String(baseYear + Math.floor((m + 0.01) / 12));
+      }
+      dotRefs.current.forEach((dot, i) => {
+        dot?.setAttribute("class", m >= stops[i] - 0.05 ? "fill-amber-500" : "fill-border");
+      });
+    };
 
-      gsap.set(items.slice(1), { opacity: 0.35 });
-
-      const tl = gsap.timeline({
-        defaults: { ease: "power2.inOut" },
-        scrollTrigger: {
-          trigger: section,
-          start: "top top",
-          end: () => `+=${n * 90}%`,
-          pin: true,
-          scrub: 0.5,
-          anticipatePin: 1,
-          invalidateOnRefresh: true,
-        },
+    const update = () => {
+      const anchor = window.innerHeight * (window.innerWidth >= 768 ? 0.5 : 0.72);
+      const centres = cardRefs.current.slice(0, stops.length).map((el) => {
+        const r = el!.getBoundingClientRect();
+        return r.top + r.height / 2;
       });
 
-      // Time layout: hold 1, swap 1, hold 1, swap 1 ... then a final hold
-      for (let i = 1; i < n; i++) {
-        const t = 2 * i - 1;
-        tl.to(cards[i - 1], { autoAlpha: 0, y: -50, scale: 0.97, duration: 1 }, t)
-          .fromTo(
-            cards[i],
-            { autoAlpha: 0, y: 50, scale: 0.97 },
-            { autoAlpha: 1, y: 0, scale: 1, duration: 1 },
-            t,
-          )
-          .to(items[i - 1], { opacity: 0.35, duration: 0.5 }, t + 0.25)
-          .to(items[i], { opacity: 1, duration: 0.5 }, t + 0.25);
+      let target = stops[0];
+      let index = 0;
+      for (let i = 0; i < centres.length; i++) {
+        if (anchor < centres[i]) break;
+        target = stops[i];
+        index = i;
+        if (i < centres.length - 1 && anchor < centres[i + 1]) {
+          const f = (anchor - centres[i]) / (centres[i + 1] - centres[i]);
+          // rest at each stop, then sweep smoothly to the next one
+          let t = Math.min(1, Math.max(0, (f - 0.2) / 0.6));
+          t = t * t * (3 - 2 * t);
+          target = stops[i] + (stops[i + 1] - stops[i]) * t;
+          if (f > 0.5) index = i + 1;
+          break;
+        }
       }
-      tl.fromTo(
-        fill,
-        { scaleY: 0 },
-        { scaleY: 1, ease: "none", duration: 2 * (n - 1) },
-        0,
-      );
-      tl.to({}, { duration: 1 }, 2 * (n - 1));
-    });
+      setActive(index);
 
-    return () => mm.revert();
-  }, []);
+      if (Math.abs(target - current) < 0.001) return;
+      current = target;
+      gsap.to(state, {
+        m: target,
+        duration: reduce ? 0 : 0.7,
+        ease: "power2.out",
+        overwrite: true,
+        onUpdate: draw,
+      });
+    };
+
+    draw();
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+      gsap.killTweensOf(state);
+    };
+    // steps come from the server and don't change
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [steps]);
+
+  if (steps.length === 0) return null;
+  const start = polar(first, radius(first));
 
   return (
-    <section
-      id="journey"
-      ref={sectionRef}
-      className="relative w-full border-t border-border py-24 md:flex md:min-h-screen md:items-center md:py-0"
-    >
-      <div
-        className={`${container} grid gap-12 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] md:items-center md:gap-16`}
-      >
-        {/* Left: title + step list (list is desktop only) */}
-        <div>
-          <SectionTitle
-            kicker="02 / Journey"
-            sub="School, hackathons and programs. The projects themselves live in Work above."
+    <section id="journey" className="relative w-full border-t border-border py-24">
+      <div className={container}>
+        <SectionTitle
+          kicker="02 / Journey"
+          sub="School, hackathons and programs. One turn of the hand is one year."
+        >
+          How I got <Accent>here</Accent>
+        </SectionTitle>
+
+        <div className="mt-10 flex flex-col gap-6 md:flex-row md:items-start md:gap-16">
+          {/* The clock: sticks to the screen while the cards scroll past */}
+          <div
+            aria-hidden
+            className="sticky top-0 z-10 bg-background py-3 motion-reduce:hidden md:top-[calc(50vh-14rem)] md:w-[45%]"
           >
-            How I got <Accent>here</Accent>
-          </SectionTitle>
-
-          <ol className="relative mt-10 hidden md:block">
-            <span aria-hidden className="absolute bottom-3 left-[5px] top-3 w-px bg-border" />
-            <span
-              data-fill
-              aria-hidden
-              className="absolute bottom-3 left-[5px] top-3 w-px origin-top bg-amber-500"
-              style={{ transform: "scaleY(0)" }}
-            />
-            {steps.map((s) => (
-              <li key={s.id} data-li className="relative py-2 pl-8 font-mono text-sm">
-                <span
-                  aria-hidden
-                  className="absolute left-0 top-1/2 h-[11px] w-[11px] -translate-y-1/2 rounded-full bg-amber-500"
-                />
-                <span className="text-muted">{s.label}</span> · {s.title}
-              </li>
-            ))}
-          </ol>
-        </div>
-
-        {/* Right: the cards. Stacked list on phone, pinned stage on desktop. */}
-        <div className="flex flex-col gap-5 motion-safe:md:relative motion-safe:md:h-[27rem]">
-          {steps.map((s, i) => (
-            <article
-              key={s.id}
-              data-card
-              className="flex flex-col rounded-3xl border border-border bg-card p-6 sm:p-8 motion-safe:md:absolute motion-safe:md:inset-0"
-            >
-              <div className="flex items-center justify-between font-mono text-xs uppercase tracking-widest text-muted">
-                <span className="text-amber-500">{s.kind}</span>
-                <span>
-                  {String(i + 1).padStart(2, "0")} / {String(steps.length).padStart(2, "0")}
-                </span>
-              </div>
-
-              <div className="mt-4 font-heading text-5xl font-extrabold leading-none tracking-[-0.04em] sm:text-6xl">
-                {s.label}
-              </div>
-              <h3 className="mt-4 text-xl font-semibold">{s.title}</h3>
-              {s.place && <p className="mt-1 font-mono text-xs text-muted">{s.place}</p>}
-              <p className="mt-3 max-w-md text-muted">{s.detail}</p>
-
-              <div className="mt-auto flex flex-wrap items-end justify-between gap-4 pt-6">
-                {s.stat && (
-                  <div className="font-mono">
-                    <div className="text-2xl font-bold text-amber-500">{s.stat.value}</div>
-                    <div className="text-xs text-muted">{s.stat.label}</div>
-                  </div>
-                )}
-                {s.link && (
-                  <Link
-                    href={s.link.href}
-                    className="font-mono text-sm text-amber-500 hover:text-amber-400"
+            <svg viewBox="0 0 400 400" className="mx-auto w-full max-w-[14rem] md:max-w-md">
+              <circle cx={C} cy={C} r={194} fill="none" className="stroke-border" />
+              {MONTHS.map((name, i) => {
+                const p = polar(i, 176);
+                return (
+                  <text
+                    key={name}
+                    x={p.x}
+                    y={p.y}
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                    className="fill-current font-mono text-[12px] text-muted"
                   >
-                    {s.link.text}
-                  </Link>
-                )}
-              </div>
+                    {name}
+                  </text>
+                );
+              })}
 
-              {s.built && s.built.length > 0 && (
-                <div className="mt-4 border-t border-border pt-4">
-                  <p className="font-mono text-xs text-muted">Also built that month</p>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    {s.built.map((b) => (
-                      <Link
-                        key={b.slug}
-                        href={`/projects/${b.slug}`}
-                        className={`${tag} inline-flex items-center hover:border-muted`}
-                      >
-                        <span
-                          aria-hidden
-                          className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full"
-                          style={{ background: b.accent }}
-                        />
-                        {b.title}
-                      </Link>
-                    ))}
+              <path d={spiral(last)} fill="none" strokeWidth={2} strokeDasharray="2 5" className="stroke-border" />
+              <path
+                ref={trailRef}
+                d={spiral(first)}
+                fill="none"
+                strokeWidth={4}
+                strokeLinecap="round"
+                className="stroke-amber-500"
+              />
+              <line
+                ref={handRef}
+                x1={C}
+                y1={C}
+                x2={start.x}
+                y2={start.y}
+                strokeWidth={3}
+                strokeLinecap="round"
+                className="stroke-amber-500"
+              />
+              {stops.map((m, i) => {
+                const p = polar(m, radius(m));
+                return (
+                  <circle
+                    key={steps[i].id}
+                    ref={(el) => {
+                      dotRefs.current[i] = el;
+                    }}
+                    cx={p.x}
+                    cy={p.y}
+                    r={6}
+                    className="fill-border"
+                  />
+                );
+              })}
+              <circle ref={tipRef} cx={start.x} cy={start.y} r={9} strokeWidth={2} className="fill-background stroke-amber-500" />
+
+              <circle cx={C} cy={C} r={46} className="fill-card stroke-border" />
+              <text
+                ref={yearRef}
+                x={C}
+                y={C}
+                textAnchor="middle"
+                dominantBaseline="central"
+                className="fill-current font-heading text-[30px] font-extrabold"
+              >
+                {baseYear}
+              </text>
+            </svg>
+          </div>
+
+          <div className="flex flex-1 flex-col gap-8 motion-safe:md:gap-0">
+            {steps.map((s, i) => (
+              <div key={s.id} className="flex items-center motion-safe:md:min-h-[70vh]">
+                <article
+                  ref={(el) => {
+                    cardRefs.current[i] = el;
+                  }}
+                  className={`w-full rounded-3xl border bg-card p-6 transition-colors duration-500 sm:p-8 ${
+                    i === active ? "border-amber-500/60" : "border-border"
+                  }`}
+                >
+                  <div className="font-heading text-4xl font-extrabold leading-none tracking-[-0.04em] sm:text-5xl">
+                    {s.label}
                   </div>
-                </div>
-              )}
-            </article>
-          ))}
+
+                  {s.entries.map((e) => (
+                    <div key={e.title} className="mt-6">
+                      <p className="font-mono text-xs uppercase tracking-widest text-amber-500">{e.kind}</p>
+                      <h3 className="mt-2 text-xl font-semibold">{e.title}</h3>
+                      {e.place && <p className="mt-1 font-mono text-xs text-muted">{e.place}</p>}
+                      <p className="mt-2 max-w-md text-muted">{e.detail}</p>
+                      {e.stat && (
+                        <p className="mt-3 font-mono">
+                          <span className="text-2xl font-bold text-amber-500">{e.stat.value}</span>
+                          <span className="ml-2 text-xs text-muted">{e.stat.label}</span>
+                        </p>
+                      )}
+                    </div>
+                  ))}
+
+                  {s.link && (
+                    <Link href={s.link.href} className="mt-5 inline-block font-mono text-sm text-amber-500 hover:text-amber-400">
+                      {s.link.text}
+                    </Link>
+                  )}
+
+                  {s.built && s.built.length > 0 && (
+                    <div className="mt-6 border-t border-border pt-4">
+                      <p className="font-mono text-xs text-muted">Also built that month</p>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {s.built.map((b) => (
+                          <Link key={b.slug} href={`/projects/${b.slug}`} className={`${tag} inline-flex items-center hover:border-muted`}>
+                            <span aria-hidden className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full" style={{ background: b.accent }} />
+                            {b.title}
+                          </Link>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </article>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     </section>

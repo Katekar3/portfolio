@@ -21,12 +21,16 @@ export function byTimeline<T extends { date: string; status: string }>(
 }
 
 // Flagship first, then solid, foundation, upcoming. Newest first inside a tier.
-export function byRank<T extends { date: string; tier: string }>(
+export function byRank<T extends { date: string; tier: string; status?: string }>(
   items: readonly T[],
 ): T[] {
   return [...items].sort((a, b) => {
     const diff = (TIER_RANK[a.tier] ?? 9) - (TIER_RANK[b.tier] ?? 9);
     if (diff !== 0) return diff;
+    // inside a tier, finished work goes above in-progress work
+    const ao = a.status === "in-progress" ? 1 : 0;
+    const bo = b.status === "in-progress" ? 1 : 0;
+    if (ao !== bo) return ao - bo;
     return b.date.localeCompare(a.date);
   });
 }
