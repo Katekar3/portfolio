@@ -148,7 +148,7 @@ export default function Journey({ steps }: { steps: Step[] }) {
     <section id="journey" className="relative w-full overflow-x-clip border-t border-border py-24">
       <div className={container}>
         <SectionTitle
-          kicker="02 / Journey"
+          kicker="03 / Journey"
           sub="School, hackathons and programs. One turn of the hand is one year."
         >
           How I got <Accent>here</Accent>

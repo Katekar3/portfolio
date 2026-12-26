@@ -4,7 +4,8 @@ import Journey from "@/components/home/Journey";
 import LabNotes from "@/components/home/LabNotes";
 import About from "@/components/home/About";
 import SayHi from "@/components/home/SayHi";
-import TechMarquee from "@/components/home/TechMarquee";
+import NumbersMoved from "@/components/home/NumbersMoved";
+import ResultsMarquee from "@/components/home/ResultsMarquee";
 import WorkIndex from "@/components/home/WorkIndex";
 import SmoothScroll from "@/components/SmoothScroll";
 import { projects } from "@/data/projects";
@@ -22,11 +23,12 @@ export default function Home() {
       <Cursor />
       <main className="w-full">
         <Hero shipped={shipped} />
-        <TechMarquee />
+        <ResultsMarquee />
         <WorkIndex />
+        <NumbersMoved />
+        <LabNotes />
         <About />
         <Journey steps={steps} />
-        <LabNotes />
         <SayHi />
       </main>
     </div>

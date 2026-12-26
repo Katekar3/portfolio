@@ -17,7 +17,7 @@ export default function WorkIndex() {
       </SectionTitle>
 
       <ul className="mt-12 border-t border-border">
-        {ranked.map((p, i) => (
+        {ranked.slice(0, 4).map((p, i) => (
           <li key={p.slug} className="border-b border-border">
             <Reveal delay={Math.min(i * 0.04, 0.2)}>
               <Link
@@ -65,7 +65,7 @@ export default function WorkIndex() {
 
       <div className="mt-10">
         <Link href="/projects" className={btnOutline}>
-          All projects + filters →
+          All {ranked.length} projects + filters →
         </Link>
       </div>
     </section>

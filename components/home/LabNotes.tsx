@@ -9,7 +9,7 @@ export default function LabNotes() {
   return (
     <section id="lab" className="border-t border-border">
       <div className={`${container} py-24`}>
-        <SectionTitle kicker="03 / Lab notes">
+        <SectionTitle kicker="02 / Lab notes">
           Bugs, fixes &amp; <Accent>learning</Accent>
         </SectionTitle>
 
