@@ -15,10 +15,10 @@ const MIN_TECH_COUNT = 2;
 const categoryOrder: Category[] = ["ML", "Web", "Mobile", "Other"];
 
 const sections: { tier: Tier; title: string; grid: string }[] = [
-  { tier: "flagship", title: "Flagship", grid: "grid gap-6" },
+  { tier: "flagship", title: "Flagship", grid: "grid gap-6 md:grid-cols-2" },
   { tier: "solid", title: "Solid", grid: "grid gap-4 sm:grid-cols-2 lg:grid-cols-3" },
-  { tier: "foundation", title: "Foundations", grid: "grid gap-4" },
-  { tier: "upcoming", title: "Upcoming", grid: "grid gap-4" },
+  { tier: "foundation", title: "Foundations", grid: "grid gap-4 sm:grid-cols-2" },
+  { tier: "upcoming", title: "Upcoming", grid: "grid gap-4 sm:grid-cols-2" },
 ];
 
 // Filter options are built from the data, so new projects show up automatically
