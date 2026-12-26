@@ -188,21 +188,21 @@ export const projects: Project[] = [
   {
     title: "AnnaDaan",
     slug: "annadaan",
-    tagline: "A food donation app connecting donors and recipients, with an ML layer on the way",
+    tagline: "A food donation app with food-safety rules, urgency scoring and demand forecasting",
     category: "Web",
     status: "in-progress",
     tier: "flagship",
     featured: true,
     date: "2026-11-05",
     dateLabel: "Ongoing",
-    role: "Built the foundation and screens 1-5 (Splash, Login, Home, AddDonation, DonationDetail), Firebase auth, live Firestore donations, Cloudinary photo upload and native Google Sign-In. 50/50 split with Mukta.",
+    role: "Built the foundation and screens 1-5 (Splash, Login, Home, AddDonation, DonationDetail), Firebase auth, live Firestore donations and claims, Cloudinary photo upload, native Google Sign-In, the food-safety rules, urgency scoring and demand forecasting. 50/50 split with Mukta.",
     team: "Team of 2, with Mukta",
     problem:
       "A food donation app that connects donors and recipients. The base app was judged too basic, so an ML layer is being added to make it smarter about food safety and demand.",
     approach:
-      "Started in Flutter, then rebuilt as a responsive React web app, with Capacitor wrapping it for mobile. Donations follow a 4-phase claim flow: Post, Request, Pickup, Delivered. A recipient's request can be cancelled while it's still pending. Planned, not built yet: a cooked-meal freshness classifier and donation-volume forecasting. A rule-based FSSAI safety layer comes first, a 50-60 image pilot dataset acts as a go/no-go gate before any CNN training, and Grad-CAM is planned for explainability.",
+      "Started in Flutter, then rebuilt as a responsive React web app, with Capacitor wrapping it for mobile. Donations follow a 4-phase claim flow: Post, Request, Pickup, Delivered. A recipient's request can be cancelled while it's still pending. A rule-based food-safety layer uses FSSAI time and temperature figures plus some assumptions of our own, a weighted score ranks urgency, and donation-volume forecasting compares Random Forest, XGBoost and LSTM on simulated data. Planned, not built yet: a cooked-meal freshness CNN with Grad-CAM, gated by a 50-60 image pilot dataset.",
     result:
-      "In progress. The base app is built; the ML layer is still planned and not built yet.",
+      "In progress. The app, safety rules, urgency scoring and forecasting are built; forecasting gets about 30% lower MAE than a naive baseline on simulated data, not real donations. The freshness CNN is still to be built.",
     signatureStat: { value: "4-phase", label: "claim flow" },
     accent: "#fb7185",
     tech: [
@@ -215,18 +215,26 @@ export const projects: Project[] = [
       "Firestore",
       "Cloudinary",
       "Leaflet + OpenStreetMap",
+      "Python",
+      "scikit-learn",
+      "XGBoost",
+      "PyTorch",
+      "SHAP",
     ],
     features: [
       "Firebase auth with native Google Sign-In",
       "Live Firestore donations",
       "Cloudinary photo upload",
       "Screens: Splash, Login, Home, AddDonation, DonationDetail",
+      "Rule-based food-safety checks with plain-language explanations",
+      "Urgency score from need, time left and distance",
+      "Forecast insights page, clearly labelled as simulated data",
       "Responsive web app, wrapped for mobile with Capacitor",
     ],
     challenges:
       "signInWithPopup breaks inside the Capacitor WebView, fixed by switching to @capgo/capacitor-social-login. GitHub also flagged a leaked Google API key, so I rotated it and moved it to .env.local.",
     learnings:
-      "Web code can behave differently inside a Capacitor WebView: Google sign-in only worked after switching to a native plugin. A leaked API key flagged by GitHub taught me to rotate it and keep secrets in .env.local. The professor's feedback that the base app was too basic is why the ML layer is being planned.",
+      "Web code can behave differently inside a Capacitor WebView: Google sign-in only worked after switching to a native plugin. A leaked API key flagged by GitHub taught me to rotate it and keep secrets in .env.local. The professor's feedback that the base app was too basic is why the ML layer was added.",
     links: { github: "https://github.com/Muktacore/annadaan-web" },
     diagram: {
       type: "flow",

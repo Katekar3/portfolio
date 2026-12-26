@@ -48,7 +48,7 @@ export function getJourneySteps(): Step[] {
   if (site.nowBuilding) {
     steps.push({
       id: "now",
-      date: new Date().toISOString().slice(0, 10), // date of the last build
+      date: "", // empty = today, filled in by the browser
       label: "Now",
       entries: [
         {
