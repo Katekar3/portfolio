@@ -8,8 +8,7 @@ import { byTimeline, statusLabel } from "@/lib/order";
 import { btnOutline, container, tag } from "@/lib/ui";
 import GrowthStrip from "@/components/GrowthStrip";
 import SafetyLadder from "@/components/SafetyLadder";
-import Screenshots from "@/components/Screenshots";
-import ScreenshotsScroll from "@/components/ScreenshotsScroll";
+import ScreenGallery from "@/components/ScreenGallery";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -247,15 +246,7 @@ export default async function ProjectPage({ params }: Props) {
         )}
 
         {p.screenshots && p.screenshots.length > 0 && (
-          <section className="py-16">
-            <h2 className="mb-8 font-heading text-4xl font-extrabold tracking-[-0.035em] sm:text-6xl">Screens</h2>
-            <div className="lg:hidden">
-              <Screenshots shots={p.screenshots} />
-            </div>
-            <div className="hidden lg:block">
-              <ScreenshotsScroll shots={p.screenshots} />
-            </div>
-          </section>
+          <ScreenGallery shots={p.screenshots} accent={p.accent} />
         )}
       </div>
 
