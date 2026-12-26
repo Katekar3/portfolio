@@ -8,6 +8,15 @@ export const about = {
   headingTo:
     "Next up is a BTech through DSE lateral entry in Maharashtra, with an MS in Germany as the long-term plan." as string | null,
 
+  // Where I'm headed, in order
+  path: [
+    { when: "2027", what: "Diploma in AI & ML", note: "Final year now" },
+    { when: "Next", what: "BTech", note: "DSE lateral entry, Maharashtra" },
+    { when: "Long term", what: "MS in Germany", note: "The plan" },
+  ],
+
+  speaks: ["English", "Hindi", "Marathi", "Kannada", "Telugu"],
+
   skills: [
     { group: "Languages", items: ["Python", "SQL"] },
     {

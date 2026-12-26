@@ -93,6 +93,7 @@ export default function Journey({ steps }: { steps: Step[] }) {
 
     const update = () => {
       const anchor = window.innerHeight * (window.innerWidth >= 768 ? 0.5 : 0.72);
+      if (cardRefs.current.slice(0, stops.length).some((el) => !el?.parentElement)) return; // leaving the page
       const centres = cardRefs.current.slice(0, stops.length).map((el) => {
         const r = el!.parentElement!.getBoundingClientRect(); // the wrapper doesn't rotate
         return r.top + r.height / 2;

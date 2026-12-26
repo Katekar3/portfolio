@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Geist, Geist_Mono } from "next/font/google";
+import Cursor from "@/components/Cursor";
+import SmoothScroll from "@/components/SmoothScroll";
 import { site } from "@/data/site";
+import { bricolage, instrument } from "@/lib/fonts";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -27,28 +30,33 @@ export const metadata: Metadata = {
     "Portfolio of Yashmit Katekar, a final-year AI & ML diploma student. Real ML and web projects, with the problem, approach and result for each.",
 };
 
-// Edit this list to add or remove nav links (header and footer both use it)
+// Header and footer both use this list. wide = hidden on small phones.
 const nav = [
-  { href: "/projects", label: "Projects" },
-  { href: "/about", label: "About" },
-  { href: "/contact", label: "Contact" },
+  { href: "/projects", label: "Projects", wide: false },
+  { href: "/#about", label: "About", wide: false },
+  { href: "/#journey", label: "Journey", wide: true },
+  { href: "/#contact", label: "Contact", wide: false },
 ];
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${bricolage.variable} ${instrument.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col" suppressHydrationWarning>
+        <SmoothScroll />
+        <Cursor />
+
         <header className="border-b border-border">
           <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-6 py-4">
-            <Link href="/" className="font-semibold hover:text-muted">
-              {site.name}
+            <Link href="/" className="font-heading text-lg font-extrabold tracking-tight hover:text-amber-500">
+              {site.name.split(" ")[0]}
+              <span className="text-amber-500">.</span>
             </Link>
-            <nav className="flex items-center gap-5 font-mono text-sm text-muted">
+            <nav className="flex items-center gap-4 font-mono text-sm text-muted sm:gap-6">
               {nav.map((n) => (
-                <Link key={n.href} href={n.href} className="hover:text-foreground">
+                <Link key={n.href} href={n.href} className={`hover:text-foreground ${n.wide ? "hidden sm:inline" : ""}`}>
                   {n.label}
                 </Link>
               ))}
@@ -67,20 +75,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                   {n.label}
                 </Link>
               ))}
-              <a
-                href={site.links.github}
-                target="_blank"
-                rel="noreferrer"
-                className="hover:text-foreground"
-              >
+              <a href={site.links.github} target="_blank" rel="noreferrer" className="hover:text-foreground">
                 GitHub ↗
               </a>
-              <a
-                href={site.links.linkedin}
-                target="_blank"
-                rel="noreferrer"
-                className="hover:text-foreground"
-              >
+              <a href={site.links.linkedin} target="_blank" rel="noreferrer" className="hover:text-foreground">
                 LinkedIn ↗
               </a>
             </div>
