@@ -2,66 +2,68 @@
 
 import Link from "next/link";
 import { useEffect, useRef } from "react";
-import type { CSSProperties } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { statusLabel } from "@/lib/order";
-import { container } from "@/lib/ui";
+import type { Step } from "@/lib/journey";
+import { container, tag } from "@/lib/ui";
 import SectionTitle, { Accent } from "./SectionTitle";
 
-export type Stop = {
-  slug: string;
-  title: string;
-  tagline: string;
-  category: string;
-  status: string;
-  accent: string;
-  when: string;
-  stat: { value: string; label: string };
-};
-
-// Desktop: the section pins to the screen and the cards slide sideways as you scroll down.
-// Phone / reduced motion: a normal swipeable row. Same markup, GSAP only switches on for desktop.
-export default function Journey({ stops }: { stops: Stop[] }) {
+// Desktop: the section pins to the screen. Scrolling swaps the cards one by one
+// (old slides up and out, new slides in), the step list on the left lights up,
+// and an amber line fills. Phone / reduced motion: a normal stacked list.
+// The stacking on desktop is done in CSS (motion-safe:md:...), GSAP only drives the scroll.
+export default function Journey({ steps }: { steps: Step[] }) {
   const sectionRef = useRef<HTMLElement>(null);
-  const viewportRef = useRef<HTMLDivElement>(null);
-  const trackRef = useRef<HTMLDivElement>(null);
-  const fillRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     gsap.registerPlugin(ScrollTrigger);
     const section = sectionRef.current;
-    const viewport = viewportRef.current;
-    const track = trackRef.current;
-    const fill = fillRef.current;
-    if (!section || !viewport || !track || !fill) return;
+    if (!section) return;
+    const q = gsap.utils.selector(section);
 
     const mm = gsap.matchMedia();
     mm.add("(min-width: 768px) and (prefers-reduced-motion: no-preference)", () => {
-      viewport.style.overflow = "visible";
+      const cards = q("[data-card]");
+      const items = q("[data-li]");
+      const fill = q("[data-fill]")[0];
+      const n = cards.length;
+      if (n < 2 || !fill) return;
 
-      // How far the track must travel to show the last card
-      const distance = () => Math.max(track.scrollWidth - window.innerWidth, 0);
+      gsap.set(items.slice(1), { opacity: 0.35 });
 
-      gsap
-        .timeline({
-          defaults: { ease: "none" },
-          scrollTrigger: {
-            trigger: section,
-            start: "top top",
-            end: () => `+=${Math.max(distance(), 400)}`,
-            pin: true,
-            scrub: 0.6,
-            anticipatePin: 1,
-            invalidateOnRefresh: true,
-          },
-        })
-        .to(track, { x: () => -distance() }, 0)
-        .fromTo(fill, { scaleX: 0 }, { scaleX: 1 }, 0);
+      const tl = gsap.timeline({
+        defaults: { ease: "power2.inOut" },
+        scrollTrigger: {
+          trigger: section,
+          start: "top top",
+          end: () => `+=${n * 90}%`,
+          pin: true,
+          scrub: 0.5,
+          anticipatePin: 1,
+          invalidateOnRefresh: true,
+        },
+      });
 
-      return () => {
-        viewport.style.overflow = "";
-      };
+      // Time layout: hold 1, swap 1, hold 1, swap 1 ... then a final hold
+      for (let i = 1; i < n; i++) {
+        const t = 2 * i - 1;
+        tl.to(cards[i - 1], { autoAlpha: 0, y: -50, scale: 0.97, duration: 1 }, t)
+          .fromTo(
+            cards[i],
+            { autoAlpha: 0, y: 50, scale: 0.97 },
+            { autoAlpha: 1, y: 0, scale: 1, duration: 1 },
+            t,
+          )
+          .to(items[i - 1], { opacity: 0.35, duration: 0.5 }, t + 0.25)
+          .to(items[i], { opacity: 1, duration: 0.5 }, t + 0.25);
+      }
+      tl.fromTo(
+        fill,
+        { scaleY: 0 },
+        { scaleY: 1, ease: "none", duration: 2 * (n - 1) },
+        0,
+      );
+      tl.to({}, { duration: 1 }, 2 * (n - 1));
     });
 
     return () => mm.revert();
@@ -71,74 +73,102 @@ export default function Journey({ stops }: { stops: Stop[] }) {
     <section
       id="journey"
       ref={sectionRef}
-      className="relative w-full overflow-hidden border-t border-border py-24 md:flex md:min-h-screen md:flex-col md:justify-center md:py-0"
+      className="relative w-full border-t border-border py-24 md:flex md:min-h-screen md:items-center md:py-0"
     >
-      <div className={container}>
-        <SectionTitle
-          kicker="02 / Journey"
-          sub="Oldest to newest. Keep scrolling and it slides sideways (swipe on mobile)."
-        >
-          How I got <Accent>here</Accent>
-        </SectionTitle>
-      </div>
+      <div
+        className={`${container} grid gap-12 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] md:items-center md:gap-16`}
+      >
+        {/* Left: title + step list (list is desktop only) */}
+        <div>
+          <SectionTitle
+            kicker="02 / Journey"
+            sub="School, hackathons and programs. The projects themselves live in Work above."
+          >
+            How I got <Accent>here</Accent>
+          </SectionTitle>
 
-      <div ref={viewportRef} className="no-scrollbar mt-12 snap-x overflow-x-auto pb-6">
-        <div
-          ref={trackRef}
-          className="relative flex w-max gap-5 px-6 md:pl-[max(1.5rem,calc((100vw-72rem)/2+1.5rem))] md:pr-24"
-        >
-          {/* Rail: grey line + amber fill that grows while you scroll (desktop) */}
-          <div aria-hidden className="absolute inset-x-0 top-[11px] h-px bg-border" />
-          <div
-            ref={fillRef}
-            aria-hidden
-            className="absolute left-0 top-[11px] hidden h-px w-full bg-amber-500 md:block"
-            style={{ transformOrigin: "left center" }}
-          />
-
-          {stops.map((s) => (
-            <Link
-              key={s.slug}
-              href={`/projects/${s.slug}`}
-              style={{ "--accent": s.accent } as CSSProperties}
-              className="group relative block w-[78vw] flex-none snap-start pt-9 sm:w-[22rem]"
-            >
-              <span
-                aria-hidden
-                className="absolute left-0 top-[5px] h-3 w-3 rounded-full"
-                style={{ background: s.accent }}
-              />
-              <span className="font-mono text-xs uppercase tracking-widest text-muted">
-                {s.when}
-              </span>
-              <div className="mt-3 flex h-[15rem] flex-col rounded-3xl border border-border bg-card p-6 transition-colors group-hover:border-[var(--accent)]">
-                <div className="font-mono text-xs text-muted">
-                  {s.category} ·{" "}
-                  <span className="text-[var(--accent)]">{statusLabel(s.status)}</span>
-                </div>
-                <h3 className="mt-2 font-heading text-2xl font-bold leading-tight tracking-tight">
-                  {s.title}
-                </h3>
-                <p className="mt-2 line-clamp-3 text-sm text-muted">{s.tagline}</p>
-                <div className="mt-auto font-mono">
-                  <div className="text-lg font-bold text-[var(--accent)]">{s.stat.value}</div>
-                  <div className="text-xs text-muted">{s.stat.label}</div>
-                </div>
-              </div>
-            </Link>
-          ))}
-
-          {/* Last stop: link to everything */}
-          <Link href="/projects" className="group relative block w-[60vw] flex-none pt-9 sm:w-[16rem]">
+          <ol className="relative mt-10 hidden md:block">
+            <span aria-hidden className="absolute bottom-3 left-[5px] top-3 w-px bg-border" />
             <span
+              data-fill
               aria-hidden
-              className="absolute left-0 top-[5px] h-3 w-3 rounded-full border border-amber-500 bg-background"
+              className="absolute bottom-3 left-[5px] top-3 w-px origin-top bg-amber-500"
+              style={{ transform: "scaleY(0)" }}
             />
-            <span className="font-mono text-xs uppercase tracking-widest text-muted">Next</span>
-            <div className="mt-3 flex h-[15rem] items-center justify-center rounded-3xl border border-dashed border-border p-6 font-heading text-2xl font-bold transition-colors group-hover:border-amber-500">
-              All projects →
-            </div>
-          </Link>
+            {steps.map((s) => (
+              <li key={s.id} data-li className="relative py-2 pl-8 font-mono text-sm">
+                <span
+                  aria-hidden
+                  className="absolute left-0 top-1/2 h-[11px] w-[11px] -translate-y-1/2 rounded-full bg-amber-500"
+                />
+                <span className="text-muted">{s.label}</span> · {s.title}
+              </li>
+            ))}
+          </ol>
+        </div>
+
+        {/* Right: the cards. Stacked list on phone, pinned stage on desktop. */}
+        <div className="flex flex-col gap-5 motion-safe:md:relative motion-safe:md:h-[27rem]">
+          {steps.map((s, i) => (
+            <article
+              key={s.id}
+              data-card
+              className="flex flex-col rounded-3xl border border-border bg-card p-6 sm:p-8 motion-safe:md:absolute motion-safe:md:inset-0"
+            >
+              <div className="flex items-center justify-between font-mono text-xs uppercase tracking-widest text-muted">
+                <span className="text-amber-500">{s.kind}</span>
+                <span>
+                  {String(i + 1).padStart(2, "0")} / {String(steps.length).padStart(2, "0")}
+                </span>
+              </div>
+
+              <div className="mt-4 font-heading text-5xl font-extrabold leading-none tracking-[-0.04em] sm:text-6xl">
+                {s.label}
+              </div>
+              <h3 className="mt-4 text-xl font-semibold">{s.title}</h3>
+              {s.place && <p className="mt-1 font-mono text-xs text-muted">{s.place}</p>}
+              <p className="mt-3 max-w-md text-muted">{s.detail}</p>
+
+              <div className="mt-auto flex flex-wrap items-end justify-between gap-4 pt-6">
+                {s.stat && (
+                  <div className="font-mono">
+                    <div className="text-2xl font-bold text-amber-500">{s.stat.value}</div>
+                    <div className="text-xs text-muted">{s.stat.label}</div>
+                  </div>
+                )}
+                {s.link && (
+                  <Link
+                    href={s.link.href}
+                    className="font-mono text-sm text-amber-500 hover:text-amber-400"
+                  >
+                    {s.link.text}
+                  </Link>
+                )}
+              </div>
+
+              {s.built && s.built.length > 0 && (
+                <div className="mt-4 border-t border-border pt-4">
+                  <p className="font-mono text-xs text-muted">Also built that month</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {s.built.map((b) => (
+                      <Link
+                        key={b.slug}
+                        href={`/projects/${b.slug}`}
+                        className={`${tag} inline-flex items-center hover:border-muted`}
+                      >
+                        <span
+                          aria-hidden
+                          className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full"
+                          style={{ background: b.accent }}
+                        />
+                        {b.title}
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </article>
+          ))}
         </div>
       </div>
     </section>

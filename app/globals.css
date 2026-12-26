@@ -38,6 +38,27 @@ body {
   display: none;
 }
 
+/* Tech strip: slow endless scroll, pauses on hover, off for "reduce motion" */
+@keyframes marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+.marquee-track {
+  animation: marquee 45s linear infinite;
+}
+.marquee:hover .marquee-track {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .marquee-track {
+    animation: none;
+  }
+}
+
 /* Lenis smooth-scroll required rules */
 html.lenis,
 html.lenis body {

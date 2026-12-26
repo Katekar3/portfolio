@@ -61,6 +61,17 @@ export default function Hero({ shipped }: { shipped: number }) {
       ref={rootRef}
       className="relative isolate flex min-h-[90vh] w-full flex-col justify-center overflow-hidden"
     >
+      {/* Faint dot grid, fades out toward the edges (pure CSS) */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 -z-10"
+        style={{
+          backgroundImage: "radial-gradient(rgba(243,236,228,0.09) 1px, transparent 1px)",
+          backgroundSize: "28px 28px",
+          maskImage: "radial-gradient(ellipse 70% 60% at 30% 45%, black, transparent)",
+          WebkitMaskImage: "radial-gradient(ellipse 70% 60% at 30% 45%, black, transparent)",
+        }}
+      />
       {/* Soft amber glow (pure CSS, costs nothing) */}
       <div
         aria-hidden

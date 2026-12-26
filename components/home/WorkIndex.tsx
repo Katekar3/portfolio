@@ -22,6 +22,7 @@ export default function WorkIndex() {
             <Reveal delay={Math.min(i * 0.04, 0.2)}>
               <Link
                 href={`/projects/${p.slug}`}
+                data-cursor="View"
                 style={{ "--accent": p.accent } as CSSProperties}
                 className="group -mx-4 grid gap-x-6 gap-y-3 rounded-2xl px-4 py-7 transition-colors hover:bg-card/60 md:grid-cols-[3rem_1fr_auto] md:items-center"
               >
